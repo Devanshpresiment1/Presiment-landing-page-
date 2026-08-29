@@ -6,6 +6,8 @@ import { siteConfig } from '../../config/site';
 import { getWhatsAppLink } from '../../utils/whatsapp';
 import { submitInquiryToSupabase } from '../../lib/supabase';
 
+const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbycmz1O8tviE2wAvzd9D1Ei-w_t8iZL7N_RFBerUMXSXvgzroqHf6DDnLyzOhiSoWNy/exec';
+
 export const ContactSection: React.FC = () => {
   const [formData, setFormData] = useState({
     name: '',
@@ -21,22 +23,54 @@ export const ContactSection: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setIsSubmitting(true);
 
-    // 1. Submit form fill directly to Supabase database
-    await submitInquiryToSupabase({
+    const payload = {
       name: formData.name,
       phone: formData.phone,
+      storeName: formData.storeName,
       city: formData.city,
-      business_type: formData.storeName || 'Commercial Retailer',
       category: formData.category,
-      notes: formData.message || 'B2B Inquiry from Landing Page',
-    });
+      message: formData.message,
+      sourcePage: window.location.href,
+      utmSource: new URLSearchParams(window.location.search).get("utm_source") || "",
+      utmMedium: new URLSearchParams(window.location.search).get("utm_medium") || "",
+      utmCampaign: new URLSearchParams(window.location.search).get("utm_campaign") || ""
+    };
+
+    // 1. Submit lead to Google Sheets Web App
+    try {
+      await fetch(GOOGLE_SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: {
+          'Content-Type': 'text/plain',
+        },
+        body: JSON.stringify(payload),
+      });
+    } catch (err) {
+      console.error('Google Sheets lead submission error:', err);
+    }
+
+    // 2. Also save lead in Supabase database
+    try {
+      await submitInquiryToSupabase({
+        name: formData.name,
+        phone: formData.phone,
+        city: formData.city,
+        business_type: formData.storeName || 'Commercial Retailer',
+        category: formData.category,
+        notes: formData.message || 'B2B Inquiry from Landing Page',
+      });
+    } catch (err) {
+      console.error('Supabase lead submission error:', err);
+    }
 
     setIsSubmitting(false);
     setSubmitSuccess(true);
 
-    // 2. Open WhatsApp link with pre-formatted inquiry text
+    // 3. Open WhatsApp link with pre-formatted inquiry text
     const formattedMessage = `Hi PRESIMENT Team,\n\nI would like to place a B2B commercial inquiry.\n\n*Details:*\n- Name: ${formData.name}\n- Phone: ${formData.phone}\n- Store/Business Name: ${formData.storeName || 'N/A'}\n- City/State: ${formData.city}\n- Product Interest: ${formData.category}\n- Message: ${formData.message || 'Please send catalogue and wholesale price list.'}`;
     
     setTimeout(() => {
@@ -188,7 +222,7 @@ export const ContactSection: React.FC = () => {
                   {isSubmitting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin text-[#C4A759]" />
-                      <span>Saving to Database...</span>
+                      <span>Submitting Inquiry...</span>
                     </>
                   ) : (
                     <>
