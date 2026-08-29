@@ -26,7 +26,17 @@ export const ContactSection: React.FC = () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
 
+    // Format explicit Indian Standard Time (IST - Asia/Kolkata)
+    const nowIST = new Date();
+    const formattedIST = nowIST.toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      dateStyle: 'medium',
+      timeStyle: 'medium'
+    });
+
     const payload = {
+      timestamp: formattedIST,
+      submittedAt: formattedIST,
       name: formData.name,
       phone: formData.phone,
       storeName: formData.storeName,
@@ -39,8 +49,10 @@ export const ContactSection: React.FC = () => {
       utmCampaign: new URLSearchParams(window.location.search).get("utm_campaign") || ""
     };
 
-    // 1. Fire Google Sheets Web App Lead Capture (URL Encoded)
+    // 1. Fire Google Sheets Web App Lead Capture (URL Encoded with IST Timestamp)
     const formDataPayload = new URLSearchParams();
+    formDataPayload.append('timestamp', formattedIST);
+    formDataPayload.append('submittedAt', formattedIST);
     formDataPayload.append('name', formData.name);
     formDataPayload.append('phone', formData.phone);
     formDataPayload.append('storeName', formData.storeName || '');
@@ -61,7 +73,7 @@ export const ContactSection: React.FC = () => {
       body: formDataPayload.toString(),
     }).catch(err => console.error('Google Sheets lead error:', err));
 
-    // 2. Fire Google Sheets Web App Lead Capture (JSON)
+    // 2. Fire Google Sheets Web App Lead Capture (JSON with IST Timestamp)
     fetch(GOOGLE_SCRIPT_URL, {
       method: 'POST',
       mode: 'no-cors',
