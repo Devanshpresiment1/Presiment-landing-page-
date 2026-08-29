@@ -39,7 +39,32 @@ export const ContactSection: React.FC = () => {
       utmCampaign: new URLSearchParams(window.location.search).get("utm_campaign") || ""
     };
 
-    // 1. Submit lead to Google Sheets Web App
+    // 1. Submit lead to Google Sheets Web App (URL-encoded for e.parameter + JSON for e.postData.contents)
+    const formDataPayload = new URLSearchParams();
+    formDataPayload.append('name', formData.name);
+    formDataPayload.append('phone', formData.phone);
+    formDataPayload.append('storeName', formData.storeName || '');
+    formDataPayload.append('city', formData.city);
+    formDataPayload.append('category', formData.category);
+    formDataPayload.append('message', formData.message || '');
+    formDataPayload.append('sourcePage', window.location.href);
+    formDataPayload.append('utmSource', new URLSearchParams(window.location.search).get("utm_source") || "");
+    formDataPayload.append('utmMedium', new URLSearchParams(window.location.search).get("utm_medium") || "");
+    formDataPayload.append('utmCampaign', new URLSearchParams(window.location.search).get("utm_campaign") || "");
+
+    try {
+      await fetch(GOOGLE_SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: formDataPayload.toString(),
+      });
+    } catch (err) {
+      console.error('Google Sheets lead submission error:', err);
+    }
+
     try {
       await fetch(GOOGLE_SCRIPT_URL, {
         method: 'POST',
@@ -50,10 +75,10 @@ export const ContactSection: React.FC = () => {
         body: JSON.stringify(payload),
       });
     } catch (err) {
-      console.error('Google Sheets lead submission error:', err);
+      console.error('Google Sheets JSON lead submission error:', err);
     }
 
-    // 2. Also save lead in Supabase database
+    // 2. Save lead in Supabase database
     try {
       await submitInquiryToSupabase({
         name: formData.name,
@@ -222,7 +247,7 @@ export const ContactSection: React.FC = () => {
                   {isSubmitting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin text-[#C4A759]" />
-                      <span>Submitting Inquiry...</span>
+                      <span>Saving...</span>
                     </>
                   ) : (
                     <>
