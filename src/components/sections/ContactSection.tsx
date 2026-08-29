@@ -21,7 +21,7 @@ export const ContactSection: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
     setIsSubmitting(true);
@@ -39,7 +39,7 @@ export const ContactSection: React.FC = () => {
       utmCampaign: new URLSearchParams(window.location.search).get("utm_campaign") || ""
     };
 
-    // 1. Submit lead to Google Sheets Web App (URL-encoded for e.parameter + JSON for e.postData.contents)
+    // 1. Fire Google Sheets Web App Lead Capture (URL Encoded)
     const formDataPayload = new URLSearchParams();
     formDataPayload.append('name', formData.name);
     formDataPayload.append('phone', formData.phone);
@@ -52,55 +52,42 @@ export const ContactSection: React.FC = () => {
     formDataPayload.append('utmMedium', new URLSearchParams(window.location.search).get("utm_medium") || "");
     formDataPayload.append('utmCampaign', new URLSearchParams(window.location.search).get("utm_campaign") || "");
 
-    try {
-      await fetch(GOOGLE_SCRIPT_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: formDataPayload.toString(),
-      });
-    } catch (err) {
-      console.error('Google Sheets lead submission error:', err);
-    }
+    fetch(GOOGLE_SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: formDataPayload.toString(),
+    }).catch(err => console.error('Google Sheets lead error:', err));
 
-    try {
-      await fetch(GOOGLE_SCRIPT_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: {
-          'Content-Type': 'text/plain',
-        },
-        body: JSON.stringify(payload),
-      });
-    } catch (err) {
-      console.error('Google Sheets JSON lead submission error:', err);
-    }
+    // 2. Fire Google Sheets Web App Lead Capture (JSON)
+    fetch(GOOGLE_SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: {
+        'Content-Type': 'text/plain',
+      },
+      body: JSON.stringify(payload),
+    }).catch(err => console.error('Google Sheets JSON lead error:', err));
 
-    // 2. Save lead in Supabase database
-    try {
-      await submitInquiryToSupabase({
-        name: formData.name,
-        phone: formData.phone,
-        city: formData.city,
-        business_type: formData.storeName || 'Commercial Retailer',
-        category: formData.category,
-        notes: formData.message || 'B2B Inquiry from Landing Page',
-      });
-    } catch (err) {
-      console.error('Supabase lead submission error:', err);
-    }
+    // 3. Fire Supabase Database Save
+    submitInquiryToSupabase({
+      name: formData.name,
+      phone: formData.phone,
+      city: formData.city,
+      business_type: formData.storeName || 'Commercial Retailer',
+      category: formData.category,
+      notes: formData.message || 'B2B Inquiry from Landing Page',
+    }).catch(err => console.error('Supabase lead error:', err));
 
-    setIsSubmitting(false);
-    setSubmitSuccess(true);
-
-    // 3. Open WhatsApp link with pre-formatted inquiry text
+    // 4. Format WhatsApp message
     const formattedMessage = `Hi PRESIMENT Team,\n\nI would like to place a B2B commercial inquiry.\n\n*Details:*\n- Name: ${formData.name}\n- Phone: ${formData.phone}\n- Store/Business Name: ${formData.storeName || 'N/A'}\n- City/State: ${formData.city}\n- Product Interest: ${formData.category}\n- Message: ${formData.message || 'Please send catalogue and wholesale price list.'}`;
     
-    setTimeout(() => {
-      window.open(getWhatsAppLink(formattedMessage), '_blank');
-    }, 400);
+    // 5. Instantly open WhatsApp & show success feedback banner
+    window.open(getWhatsAppLink(formattedMessage), '_blank');
+    setIsSubmitting(false);
+    setSubmitSuccess(true);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
